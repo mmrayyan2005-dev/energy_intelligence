@@ -1,0 +1,45 @@
+.seg { display: inline-flex; margin-top: 16px; border: 1px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.seg button { padding: 9px 16px; border: 0; background: var(--card); font: 600 13px system-ui, sans-serif; color: var(--ink); cursor: pointer; }
+.seg button.on { background: var(--ink); color: #fff; }
+.pill.simulated {
+  border-color: var(--red);
+  color: var(--red);
+  background: repeating-linear-gradient(45deg, #f6d9d4, #f6d9d4 8px, #fbe9e5 8px, #fbe9e5 16px);
+}
+.scenario {
+  display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;
+  margin-top: 14px; padding: 16px; background: var(--card);
+  border: 1px dashed var(--red); border-radius: 8px;
+}
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); max-width: 260px; }
+.field span { font-weight: 600; color: var(--ink); }
+.field small { font-size: 12px; line-height: 1.35; }
+.field select, .field input[type="date"] {
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; font: inherit; color: var(--ink);
+}
+.chips { display: flex; flex-wrap: wrap; gap: 6px; max-width: 260px; }
+.hchip {
+  width: 38px; padding: 6px 0; border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; font: 600 12px ui-monospace, Consolas, monospace; cursor: pointer;
+}
+.hchip.on { background: var(--red); border-color: var(--red); color: #fff; }
+.run {
+  align-self: flex-end; padding: 10px 18px; border: 0; border-radius: 6px;
+  background: var(--ink); color: #fff; font: 700 13px system-ui, sans-serif; cursor: pointer;
+}
+.run:disabled { opacity: 0.6; cursor: wait; }
+.static { padding: 8px 0; color: var(--ink); font-size: 14px; }
+.simsum { margin: 4px 0 14px; padding: 12px 16px; border-left: 4px solid var(--red); background: #fbe9e5; border-radius: 4px; }
+.simsum p { margin: 0 0 6px; }
+.simsum ul { margin: 0; padding-left: 18px; font-size: 13px; color: #33383d; }
+.note { color: var(--muted); font-size: 13px; margin: 10px 0; }
+.row { cursor: pointer; }
+.row.selected { box-shadow: 0 0 0 2px var(--ink); }
+.meter .chip { display: inline-block; margin: 0 6px 4px 0; }
+.chip.thief { background: #5b3a8c; }
+.panel { margin: -2px 0 6px; padding: 14px 16px 10px; background: #fff; border: 1px solid var(--line); border-radius: 0 0 8px 8px; }
+.panel h4 { margin: 0 0 8px; font: 700 15px Georgia, serif; }
+.charts { display: grid; gap: 6px; }
+.chart { height: 230px; }
+.chart.small { height: 150px; }
