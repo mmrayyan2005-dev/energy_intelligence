@@ -1,0 +1,5 @@
+attack,stolen_%,AUC,detected_%,median_delay_days,precision_at_3,random_at_3
+scale,43.8,0.914,73.7,5.0,0.78,0.3
+daily_random,45.0,0.941,95.4,6.0,0.83,0.3
+peak_cut,24.0,0.811,36.1,20.0,0.63,0.3
+flat_cap,35.7,0.849,47.8,5.0,0.67,0.29
