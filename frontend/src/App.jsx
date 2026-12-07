@@ -11,7 +11,28 @@ import {
   ReferenceArea,
   Legend,
 } from "recharts";
-import "./extra.css";
+
+const C = {
+  grid: "#1b2736",
+  axis: "#2a3a4d",
+  text: "#8aa0b4",
+  actual: "#3ee6d0",
+  expected: "#9fb3c8",
+  score: "#ffb020",
+  alert: "#ff4d4f",
+  ink: "#e6edf3",
+};
+
+const tip = {
+  contentStyle: {
+    background: "#0f1620",
+    border: "1px solid #223044",
+    borderRadius: 6,
+    color: "#e6edf3",
+    fontSize: 12,
+  },
+  labelStyle: { color: "#9fb3c8" },
+};
 
 const ATTACKS = {
   scale: "Constant cut: every hour reduced by the chosen share",
@@ -52,6 +73,16 @@ function statusOf(row, threshold) {
   return ["In range", "ok"];
 }
 
+function Kpi({ label, value, tone, sub }) {
+  return (
+    <div className={"kpi " + (tone || "")}>
+      <span>{label}</span>
+      <b>{value}</b>
+      {sub && <small>{sub}</small>}
+    </div>
+  );
+}
+
 function MeterPanel({ houseId, day, threshold, meta, sim }) {
   const [data, setData] = useState([]);
   const [err, setErr] = useState("");
@@ -79,12 +110,13 @@ function MeterPanel({ houseId, day, threshold, meta, sim }) {
   const hasDate = (d) => data.some((r) => r.date === d);
   const showWindow = sim && thief && hasDate(sim._start) && hasDate(sim._end);
   const showDay = hasDate(day);
+  const axis = { stroke: C.axis, tick: { fontSize: 11, fill: C.text } };
 
   return (
     <div className="panel">
       <h4>
-        House {houseId} - daily use against what the weather predicts
-        {thief ? " (after simulated theft)" : ""}
+        House {houseId} / daily use against the weather-based expectation
+        {thief ? " / after simulated theft" : ""}
       </h4>
       {err && <p className="error">{err}</p>}
       {!err && data.length === 0 && <p className="note">No readings in this period.</p>}
@@ -93,20 +125,20 @@ function MeterPanel({ houseId, day, threshold, meta, sim }) {
           <div className="chart">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data} margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
-                <CartesianGrid stroke="#e4ddcc" vertical={false} />
-                <XAxis dataKey="date" tickFormatter={(d) => d.slice(5)} minTickGap={28} tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} width={36} />
-                <Tooltip />
-                <Legend verticalAlign="top" height={26} />
+                <CartesianGrid stroke={C.grid} vertical={false} />
+                <XAxis dataKey="date" tickFormatter={(d) => d.slice(5)} minTickGap={28} {...axis} />
+                <YAxis width={36} {...axis} />
+                <Tooltip {...tip} />
+                <Legend verticalAlign="top" height={26} wrapperStyle={{ color: C.text, fontSize: 12 }} />
                 {showWindow && (
-                  <ReferenceArea x1={sim._start} x2={sim._end} fill="#a3281c" fillOpacity={0.08} />
+                  <ReferenceArea x1={sim._start} x2={sim._end} fill={C.alert} fillOpacity={0.12} />
                 )}
-                {showDay && <ReferenceLine x={day} stroke="#1c2126" strokeDasharray="3 3" />}
+                {showDay && <ReferenceLine x={day} stroke={C.ink} strokeDasharray="3 3" />}
                 <Line
                   type="monotone"
                   dataKey="expected_kwh"
                   name="Expected (kWh/day)"
-                  stroke="#1c2126"
+                  stroke={C.expected}
                   strokeDasharray="5 4"
                   dot={false}
                   isAnimationActive={false}
@@ -115,8 +147,8 @@ function MeterPanel({ houseId, day, threshold, meta, sim }) {
                   type="monotone"
                   dataKey="actual_kwh"
                   name="Actual (kWh/day)"
-                  stroke="#1f6f78"
-                  strokeWidth={2}
+                  stroke={C.actual}
+                  strokeWidth={2.2}
                   dot={false}
                   isAnimationActive={false}
                 />
@@ -126,20 +158,24 @@ function MeterPanel({ houseId, day, threshold, meta, sim }) {
           <div className="chart small">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data} margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
-                <CartesianGrid stroke="#e4ddcc" vertical={false} />
-                <XAxis dataKey="date" tickFormatter={(d) => d.slice(5)} minTickGap={28} tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} width={36} />
-                <Tooltip />
+                <CartesianGrid stroke={C.grid} vertical={false} />
+                <XAxis dataKey="date" tickFormatter={(d) => d.slice(5)} minTickGap={28} {...axis} />
+                <YAxis
+                  width={36}
+                  domain={[(min) => Math.min(min, -threshold - 0.5), (max) => Math.max(max, 1)]}
+                  {...axis}
+                />
+                <Tooltip {...tip} />
                 {showWindow && (
-                  <ReferenceArea x1={sim._start} x2={sim._end} fill="#a3281c" fillOpacity={0.08} />
+                  <ReferenceArea x1={sim._start} x2={sim._end} fill={C.alert} fillOpacity={0.12} />
                 )}
-                <ReferenceLine y={0} stroke="#999" />
-                <ReferenceLine y={-threshold} stroke="#a3281c" strokeDasharray="4 3" />
+                <ReferenceLine y={0} stroke={C.axis} />
+                <ReferenceLine y={-threshold} stroke={C.alert} strokeDasharray="4 3" />
                 <Line
                   type="monotone"
                   dataKey="z"
                   name="Score (below the red line = alert)"
-                  stroke="#b9690f"
+                  stroke={C.score}
                   strokeWidth={2}
                   dot={false}
                   isAnimationActive={false}
@@ -270,216 +306,241 @@ export default function App() {
   }, [rows]);
 
   const flagged = rows.filter((r) => r.flagged).length;
+  const watchCount = rows.filter((r) => !r.flagged && -r.z >= 0.6 * threshold).length;
+  const lowest = rows.length ? rows[0].z : null;
   const shown = new Set(rows.map((r) => r.house_id));
-  const missing =
-    topK === 10 && meta ? meta.house_ids.filter((h) => !shown.has(h)) : [];
+  const missing = topK === 10 && meta ? meta.house_ids.filter((h) => !shown.has(h)) : [];
 
   return (
-    <div className="page">
-      <header>
-        <div>
-          <p className="kicker">Energy Intelligence / Peshawar pilot</p>
-          <h1>Inspection desk</h1>
-          <p className="sub">
-            Meters ranked by how far their use falls below what the weather says it should be.
-          </p>
+    <div className={"shell" + (mode === "sim" ? " sim" : "")}>
+      <header className="topbar">
+        <div className="brand">
+          <h1>Energy Intelligence</h1>
+          <small>Inspection desk / Peshawar pilot</small>
         </div>
-        {mode === "sim" ? (
-          <span className="pill simulated">SIMULATED THEFT - demonstration only</span>
-        ) : (
-          <span className="pill">Real data - no simulated theft</span>
-        )}
+        <div className="topright">
+          <div className="seg">
+            <button className={mode === "real" ? "on" : ""} onClick={() => setMode("real")}>
+              Real data
+            </button>
+            <button className={mode === "sim" ? "on" : ""} onClick={() => setMode("sim")}>
+              Simulate theft
+            </button>
+          </div>
+          <div className="status">
+            <span className={"lamp " + mode} />
+            {mode === "sim" ? "SIMULATED THEFT - DEMONSTRATION ONLY" : "REAL DATA - NO SIMULATED THEFT"}
+          </div>
+        </div>
       </header>
+      {mode === "sim" && <div className="hazard" />}
 
-      <div className="seg">
-        <button className={mode === "real" ? "on" : ""} onClick={() => setMode("real")}>
-          Real data
-        </button>
-        <button className={mode === "sim" ? "on" : ""} onClick={() => setMode("sim")}>
-          Simulate theft
-        </button>
-      </div>
-
-      {mode === "sim" && (
-        <section className="scenario">
-          <div className="field">
-            <span>Theft type</span>
-            <select value={scenario.attack} onChange={(e) => setS({ attack: e.target.value })}>
-              {Object.keys(ATTACKS).map((k) => (
-                <option key={k} value={k}>
-                  {k.replace("_", " ")}
-                </option>
-              ))}
-            </select>
-            <small>{ATTACKS[scenario.attack]}</small>
-          </div>
-          <div className="field">
-            <span>Houses stealing</span>
-            <div className="chips">
-              {(meta ? meta.house_ids : []).map((h) => (
-                <button
-                  key={h}
-                  className={"hchip" + (scenario.houses.includes(h) ? " on" : "")}
-                  onClick={() => toggleHouse(h)}
-                >
-                  {h}
-                </button>
-              ))}
+      <div className="body">
+        <aside className="rail">
+          <p className="label">Review</p>
+          {mode === "real" && (
+            <label className="ctl">
+              <span>Date</span>
+              <input
+                type="date"
+                value={day}
+                min={meta ? meta.first_day : undefined}
+                max={meta ? meta.last_day : undefined}
+                onChange={(e) => setDay(e.target.value)}
+              />
+            </label>
+          )}
+          {mode === "sim" && (
+            <div className="ctl">
+              <span>Date</span>
+              <b className="static">{sim ? sim.review_day : "after you run a scenario"}</b>
+              <small>fixed at 3 weeks into the theft</small>
             </div>
-          </div>
-          <div className="field">
-            <span>Theft starts</span>
-            <input type="date" value={scenario.start} onChange={(e) => setS({ start: e.target.value })} />
-          </div>
-          <div className="field">
-            <span>Share hidden: {Math.round(scenario.strength * 100)}%</span>
+          )}
+          <label className="ctl">
+            <span>
+              Alert threshold <b className="val">{threshold}</b>
+            </span>
             <input
               type="range"
-              min="0.1"
-              max="0.8"
-              step="0.05"
-              value={scenario.strength}
-              onChange={(e) => setS({ strength: Number(e.target.value) })}
+              min="1.5"
+              max="6"
+              step="0.5"
+              value={threshold}
+              onChange={(e) => setThreshold(Number(e.target.value))}
             />
-          </div>
-          <div className="field">
-            <span>Duration</span>
-            <select value={scenario.length} onChange={(e) => setS({ length: Number(e.target.value) })}>
-              <option value={30}>30 days</option>
-              <option value={45}>45 days</option>
-              <option value={60}>60 days</option>
+          </label>
+          <label className="ctl">
+            <span>Show</span>
+            <select value={topK} onChange={(e) => setTopK(Number(e.target.value))}>
+              <option value={3}>top 3</option>
+              <option value={5}>top 5</option>
+              <option value={10}>all 10</option>
             </select>
-          </div>
-          <button className="run" onClick={runSim} disabled={loading}>
-            {loading ? "Running..." : "Run scenario"}
-          </button>
-        </section>
-      )}
-
-      <section className="controls">
-        {mode === "real" && (
-          <label>
-            Review date
-            <input
-              type="date"
-              value={day}
-              min={meta ? meta.first_day : undefined}
-              max={meta ? meta.last_day : undefined}
-              onChange={(e) => setDay(e.target.value)}
-            />
           </label>
-        )}
-        {mode === "sim" && sim && (
-          <label>
-            Review date
-            <span className="static">{sim.review_day} (3 weeks into the theft)</span>
-          </label>
-        )}
-        <label>
-          Alert threshold: {threshold}
-          <input
-            type="range"
-            min="1.5"
-            max="6"
-            step="0.5"
-            value={threshold}
-            onChange={(e) => setThreshold(Number(e.target.value))}
-          />
-        </label>
-        <label>
-          Show
-          <select value={topK} onChange={(e) => setTopK(Number(e.target.value))}>
-            <option value={3}>top 3</option>
-            <option value={5}>top 5</option>
-            <option value={10}>all 10</option>
-          </select>
-        </label>
-        <div className="summary">
-          <strong>{flagged}</strong> flagged of {rows.length} shown
-        </div>
-      </section>
 
-      {mode === "sim" && sim && (
-        <section className="simsum">
-          <p>
-            <strong>
-              {sim.caught_in_top_k} of {sim.n_thieves}
-            </strong>{" "}
-            simulated thieves are inside the top {sim.top_k} of the queue on {sim.review_day}.
-          </p>
-          <ul>
-            {sim.thieves.map((t) => (
-              <li key={t.house_id}>
-                House {t.house_id}: {fmt(t.share_stolen_pct)}% of its electricity hidden;{" "}
-                {t.first_alert_after_days === null
-                  ? "no alert during the theft window"
-                  : "first alert after " + t.first_alert_after_days + " day(s)"}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {mode === "sim" && !sim && (
-        <p className="note">Set up a scenario above and press Run scenario.</p>
-      )}
-
-      {error && <p className="error">{error}</p>}
-
-      <section className="table" aria-busy={loading}>
-        {rows.map((r) => {
-          const [label, cls] = statusOf(r, threshold);
-          return (
-            <div key={r.house_id}>
-              <article
-                className={"row " + cls + (selected === r.house_id ? " selected" : "")}
-                onClick={() => setSelected(selected === r.house_id ? null : r.house_id)}
-              >
-                <div className="rank">{r.rank}</div>
-                <div className="meter">
-                  <h3>House {r.house_id}</h3>
-                  <span className={"chip " + cls}>{label}</span>
-                  {r.simulated_theft && <span className="chip thief">simulated thief</span>}
+          {mode === "sim" && (
+            <>
+              <p className="label spaced">Scenario</p>
+              <label className="ctl">
+                <span>Theft type</span>
+                <select value={scenario.attack} onChange={(e) => setS({ attack: e.target.value })}>
+                  {Object.keys(ATTACKS).map((k) => (
+                    <option key={k} value={k}>
+                      {k.replace("_", " ")}
+                    </option>
+                  ))}
+                </select>
+                <small>{ATTACKS[scenario.attack]}</small>
+              </label>
+              <div className="ctl">
+                <span>Houses stealing</span>
+                <div className="chips">
+                  {(meta ? meta.house_ids : []).map((h) => (
+                    <button
+                      key={h}
+                      className={"hchip" + (scenario.houses.includes(h) ? " on" : "")}
+                      onClick={() => toggleHouse(h)}
+                    >
+                      {h}
+                    </button>
+                  ))}
                 </div>
-                <div className="score">
-                  <ScoreBar z={r.z} threshold={threshold} />
-                  <small>score {r.z}</small>
-                </div>
-                <div className="use">
-                  <b>{fmt(r.diff_pct)}%</b>
-                  <small>
-                    {r.actual_kwh} of {r.expected_kwh} kWh, last 7 days
-                  </small>
-                </div>
-                <p className="why">{r.explanation}</p>
-              </article>
-              {selected === r.house_id && (
-                <MeterPanel
-                  houseId={r.house_id}
-                  day={reviewDay}
-                  threshold={threshold}
-                  meta={meta}
-                  sim={mode === "sim" ? sim : null}
+              </div>
+              <label className="ctl">
+                <span>Theft starts</span>
+                <input type="date" value={scenario.start} onChange={(e) => setS({ start: e.target.value })} />
+              </label>
+              <label className="ctl">
+                <span>
+                  Share hidden <b className="val">{Math.round(scenario.strength * 100)}%</b>
+                </span>
+                <input
+                  type="range"
+                  min="0.1"
+                  max="0.8"
+                  step="0.05"
+                  value={scenario.strength}
+                  onChange={(e) => setS({ strength: Number(e.target.value) })}
                 />
-              )}
-            </div>
-          );
-        })}
-      </section>
+              </label>
+              <label className="ctl">
+                <span>Duration</span>
+                <select value={scenario.length} onChange={(e) => setS({ length: Number(e.target.value) })}>
+                  <option value={30}>30 days</option>
+                  <option value={45}>45 days</option>
+                  <option value={60}>60 days</option>
+                </select>
+              </label>
+              <button className="run" onClick={runSim} disabled={loading}>
+                {loading ? "Running..." : "Run scenario"}
+              </button>
+            </>
+          )}
 
-      {missing.length > 0 && rows.length > 0 && (
-        <p className="note">
-          Not ranked on this date (too few valid readings, for example the meter was offline):
-          House {missing.join(", House ")}.
-        </p>
-      )}
+          <p className="legend">
+            Score = how far a meter sits below its weather-adjusted expectation, in units of that
+            meter's normal variation. The white tick on each bar marks the alert threshold.
+          </p>
+        </aside>
 
-      <footer>
-        Data: REWD-P residential smart-meter dataset (LUMS), 10 homes in Peshawar. A meter's
-        score compares its actual use with a weather-aware expectation; the tick marks the
-        alert threshold. Simulated theft modifies real readings; the detector never sees which
-        houses were changed.
-      </footer>
+        <main className="main">
+          <section className="kpis">
+            <Kpi
+              label="Meters scored"
+              value={rows.length + " / " + (meta ? meta.house_ids.length : "-")}
+              sub={mode === "sim" ? "on the review date" : "on " + reviewDay}
+            />
+            <Kpi label="Inspect" value={flagged} tone={flagged > 0 ? "red" : ""} sub="past the alert line" />
+            <Kpi label="Watch" value={watchCount} tone={watchCount > 0 ? "amber" : ""} sub="approaching it" />
+            <Kpi
+              label="Lowest score"
+              value={lowest === null ? "-" : lowest}
+              sub={"alert at -" + threshold}
+            />
+          </section>
+
+          {mode === "sim" && sim && (
+            <section className="simsum">
+              <p>
+                <strong>
+                  {sim.caught_in_top_k} of {sim.n_thieves}
+                </strong>{" "}
+                simulated thieves are inside the top {sim.top_k} of the queue on {sim.review_day}.
+              </p>
+              <ul>
+                {sim.thieves.map((t) => (
+                  <li key={t.house_id}>
+                    House {t.house_id}: {fmt(t.share_stolen_pct)}% of its electricity hidden;{" "}
+                    {t.first_alert_after_days === null
+                      ? "no alert during the theft window"
+                      : "first alert after " + t.first_alert_after_days + " day(s)"}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {mode === "sim" && !sim && (
+            <p className="note">Set up a scenario in the left panel and press Run scenario.</p>
+          )}
+
+          {error && <p className="error">{error}</p>}
+
+          <section className="table" aria-busy={loading}>
+            {rows.map((r) => {
+              const [label, cls] = statusOf(r, threshold);
+              return (
+                <div key={r.house_id}>
+                  <article
+                    className={"row " + cls + (selected === r.house_id ? " selected" : "")}
+                    onClick={() => setSelected(selected === r.house_id ? null : r.house_id)}
+                  >
+                    <div className="rank">{String(r.rank).padStart(2, "0")}</div>
+                    <div className="meter">
+                      <h3>House {r.house_id}</h3>
+                      <span className={"chip " + cls}>{label}</span>
+                      {r.simulated_theft && <span className="chip thief">simulated thief</span>}
+                    </div>
+                    <div className="score">
+                      <ScoreBar z={r.z} threshold={threshold} />
+                      <small>score {r.z}</small>
+                    </div>
+                    <div className="use">
+                      <b>{fmt(r.diff_pct)}%</b>
+                      <small>
+                        {r.actual_kwh} / {r.expected_kwh} kWh, 7 days
+                      </small>
+                    </div>
+                    <p className="why">{r.explanation}</p>
+                  </article>
+                  {selected === r.house_id && (
+                    <MeterPanel
+                      houseId={r.house_id}
+                      day={reviewDay}
+                      threshold={threshold}
+                      meta={meta}
+                      sim={mode === "sim" ? sim : null}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </section>
+
+          {missing.length > 0 && rows.length > 0 && (
+            <p className="note">
+              Not ranked on this date (too few valid readings, for example the meter was offline):
+              House {missing.join(", House ")}.
+            </p>
+          )}
+
+          <footer>
+            Data: REWD-P residential smart-meter dataset (LUMS), 10 homes in Peshawar. Simulated
+            theft modifies real readings; the detector never sees which houses were changed.
+          </footer>
+        </main>
+      </div>
     </div>
   );
 }
