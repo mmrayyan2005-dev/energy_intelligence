@@ -10,7 +10,10 @@ from pydantic import BaseModel, Field
 
 from .engine import ATTACKS, Engine
 
-DATA = Path(__file__).resolve().parent.parent / "data" / "hourly.parquet"
+HERE = Path(__file__).resolve().parent
+CANDIDATES = [HERE / "data" / "hourly.parquet",
+              HERE.parent / "data" / "hourly.parquet"]
+DATA = next((p for p in CANDIDATES if p.exists()), CANDIDATES[0])
 eng = Engine(DATA)
 COL = {h: i for i, h in enumerate(eng.houses)}
 DEFAULT_Z = 3.5
@@ -96,6 +99,11 @@ def queue_entries(A_, z, day, top_k, threshold, thief_cols=()):
 
 
 # ---------------- endpoints ----------------
+@app.get("/")
+def root():
+    return {"service": "energy-intelligence-api", "docs": "/docs", "health": "/api/health"}
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
